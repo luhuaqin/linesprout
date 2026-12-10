@@ -1,0 +1,11 @@
+**/*
+!package.json
+!README.md
+!CHANGELOG.md
+!LICENSE
+!PRIVACY.md
+!SUPPORT.md
+!src/
+!src/**
+!media/
+!media/icon.png

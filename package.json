@@ -1,0 +1,171 @@
+{
+  "name": "linesprout",
+  "displayName": "LineSprout — AI Inline Completion",
+  "description": "使用自己的 ChatGPT 账号，通过本机 Codex 获得行内代码建议。支持近期编辑上下文与 Tab 接受。第三方预览扩展。",
+  "version": "0.1.4",
+  "publisher": "huaqinlu",
+  "author": "luhuaqin",
+  "license": "MIT",
+  "private": true,
+  "preview": true,
+  "icon": "media/icon.png",
+  "keywords": [
+    "ai",
+    "autocomplete",
+    "inline completion",
+    "codex",
+    "chatgpt",
+    "代码补全"
+  ],
+  "galleryBanner": {
+    "color": "#112522",
+    "theme": "dark"
+  },
+  "qna": "marketplace",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Machine Learning"
+  ],
+  "main": "./src/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "只在受信任工作区发送代码片段用于补全。"
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "package": "node scripts/release.js",
+    "check:release": "node scripts/check-release.js",
+    "smoke": "node scripts/smoke.js"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "codexInline.signIn",
+        "title": "LineSprout: 登录 ChatGPT 账号"
+      },
+      {
+        "command": "codexInline.status",
+        "title": "LineSprout: 检查连接和账号额度"
+      },
+      {
+        "command": "codexInline.trigger",
+        "title": "LineSprout: 立即补全"
+      },
+      {
+        "command": "codexInline.toggle",
+        "title": "LineSprout: 开关自动补全"
+      },
+      {
+        "command": "codexInline.selectModel",
+        "title": "LineSprout: 选择补全模型"
+      },
+      {
+        "command": "codexInline.restart",
+        "title": "LineSprout: 重启补全服务"
+      },
+      {
+        "command": "codexInline.signOut",
+        "title": "LineSprout: 退出登录"
+      },
+      {
+        "command": "codexInline.showOutput",
+        "title": "LineSprout: 查看日志"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "codexInline.trigger",
+        "key": "ctrl+alt+space",
+        "mac": "ctrl+alt+space",
+        "when": "editorTextFocus && !editorReadonly"
+      }
+    ],
+    "configuration": {
+      "title": "LineSprout",
+      "properties": {
+        "codexInline.automatic": {
+          "type": "boolean",
+          "default": true,
+          "description": "停顿后自动请求补全；会使用 Codex 账号额度。关闭后仍可手动触发。"
+        },
+        "codexInline.debounceMs": {
+          "type": "number",
+          "default": 400,
+          "minimum": 300,
+          "maximum": 10000,
+          "description": "自动补全等待输入停止的毫秒数。"
+        },
+        "codexInline.minIntervalMs": {
+          "type": "number",
+          "default": 1000,
+          "minimum": 1000,
+          "maximum": 60000,
+          "description": "自动请求的最短间隔（毫秒）。"
+        },
+        "codexInline.timeoutMs": {
+          "type": "number",
+          "default": 20000,
+          "minimum": 3000,
+          "maximum": 120000,
+          "description": "单次补全超时（毫秒）。"
+        },
+        "codexInline.maxContextChars": {
+          "type": "number",
+          "default": 6000,
+          "minimum": 1000,
+          "maximum": 20000,
+          "description": "当前文件片段、文件开头与最近编辑插入文本的合计字符预算。"
+        },
+        "codexInline.maxCompletionLines": {
+          "type": "number",
+          "default": 8,
+          "minimum": 1,
+          "maximum": 30,
+          "description": "手动建议的最大行数；自动补全最多 3 行，优先补当前语句。"
+        },
+        "codexInline.model": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "留空使用账号默认模型；推荐通过选择补全模型命令设置。"
+        },
+        "codexInline.executablePath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "restricted": true,
+          "description": "Codex 原生可执行文件的绝对路径（Windows 为 codex.exe，macOS 为匹配当前架构的 codex）。留空优先使用官方扩展自带程序。"
+        },
+        "codexInline.excludedLanguages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "plaintext",
+            "log",
+            "scminput"
+          ],
+          "description": "禁用补全的语言 ID。环境文件、密钥和凭据文件始终排除。"
+        }
+      }
+    }
+  },
+  "devDependencies": {
+    "@vscode/vsce": "4.1.1"
+  }
+}
