@@ -31,7 +31,7 @@ class RpcClient extends EventEmitter {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error(`Codex 请求超时：${method}`));
+        reject(Object.assign(new Error(`Codex 请求超时：${method}`), { code: 'RPC_TIMEOUT' }));
       }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
       try { this.send({ id, method, params }); }
@@ -61,8 +61,9 @@ class RpcClient extends EventEmitter {
       this.pending.delete(message.id);
       clearTimeout(pending.timer);
       if (message.error) {
-        const error = new Error(`Codex 协议请求失败（${message.error.code ?? 'unknown'}）。请检查版本、账号或模型设置。`);
-        error.code = message.error.code;
+        const code = Number.isSafeInteger(message.error.code) ? message.error.code : 'unknown';
+        const error = new Error(`Codex 协议请求失败（${code}）。请检查版本、账号或模型设置。`);
+        error.code = code;
         pending.reject(error);
       } else pending.resolve(message.result);
     } else if (message.method) this.emit('notification', message.method, message.params);

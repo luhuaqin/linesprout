@@ -2,7 +2,7 @@
 
 更新日期：2026-12-14。用户已提供实际 Publisher ID `huaqinlu`，已据此重打包；**没有上传 Marketplace**。
 
-本次为已有扩展更新。请在 `huaqinlu.linesprout` 原条目分别上传三个正式版 VSIX。升级验收时先检查授权前不请求、授权后恢复账号、原生设置双向同步与工作区覆盖，再验证自动和手动建议、Tab/Esc、撤回与退出。升级前请保留 0.1.4，若需回退先退出登录，旧版没有授权检查。
+本次为已有扩展更新。请在 `huaqinlu.linesprout` 原条目分别上传三个正式版 VSIX。升级验收时先检查授权前不请求、授权后恢复账号、原生设置双向同步与工作区覆盖，再验证自动和手动建议、Tab/Esc、撤回与退出。升级前请保留 0.1.5，升级后确认既有授权仍有效。验证浏览器登录后能恢复连接，取消时不继续登录。
 
 ## 本次上架信息
 
@@ -11,7 +11,7 @@
 | 品牌 | LineSprout（中文别名：续芽） |
 | 显示名称 | LineSprout — AI Inline Completion |
 | 扩展名称 | `linesprout` |
-| 版本 | `0.1.5`，正式版 |
+| 版本 | `0.1.6`，正式版 |
 | 目标平台 | `win32-x64`、`darwin-arm64`、`darwin-x64` |
 | Publisher | `huaqinlu`（用户提供，未通过管理页独立核验归属） |
 | 组合 ID | `huaqinlu.linesprout` |
@@ -56,13 +56,13 @@ npm run package
 
 `npm run package` 检查元数据、执行自动测试、使用固定版本的官方 `@vscode/vsce` 打包，再校验 VSIX 白名单、目标平台、正式版标记（无 Preview 和 PreRelease）、许可和图标，扫描疑似密钥及开发机路径。输出：
 
-- `artifacts/linesprout-0.1.5-win32-x64.vsix`：Windows x64 上传文件。
-- `artifacts/linesprout-0.1.5-darwin-arm64.vsix`：Apple 芯片 Mac 上传文件。
-- `artifacts/linesprout-0.1.5-darwin-x64.vsix`：Intel Mac 上传文件。
+- `artifacts/linesprout-0.1.6-win32-x64.vsix`：Windows x64 上传文件。
+- `artifacts/linesprout-0.1.6-darwin-arm64.vsix`：Apple 芯片 Mac 上传文件。
+- `artifacts/linesprout-0.1.6-darwin-x64.vsix`：Intel Mac 上传文件。
 - 同名 `.vsix.sha256`：SHA-256 校验值。
 - 同名 `.report.json`：实际包内文件及审查结果。
 
-`python scripts/release-kit.py` 将三份 VSIX、对应校验文件及用户文档汇总为 `artifacts/linesprout-0.1.5-release-kit.zip`。上传 Marketplace 的是其中三个 VSIX，不是 ZIP。
+`python scripts/release-kit.py` 将三份 VSIX、对应校验文件及用户文档汇总为 `artifacts/linesprout-0.1.6-release-kit.zip`。上传 Marketplace 的是其中三个 VSIX，不是 ZIP。
 
 包内仅包含运行代码、清单、图标与用户文档。测试、node_modules、.local、交接记录、缓存和登录数据均排除。旧 `python scripts/package.py` 入口也已转交官方打包流程。
 
@@ -76,11 +76,11 @@ npm run package
 
 Mac 需额外确认：用匹配 VS Code 架构的 VSIX 和 Codex，执行 Control+Option+Space、Tab/Esc、浏览器登录及退出。Apple 芯片和 Intel 的程序发现及二进制头样本已自动测试；当前构建环境是 Windows，尚未做 Mac 真机运行验证。包内没有需要执行权限的捆绑原生文件，因此从 Windows 打包不会丢失 Codex 执行位；Codex 由用户在 Mac 本机安装。
 
-单元测试和包检查不能替代上述实际体验验收。0.1.5 已在隔离 Windows VS Code 宿主中，用模拟账号验证设置读写与手动建议的原生接受，未使用真实账号请求模型。补全速度和建议质量仍受网络、上下文和模型影响。
+单元测试和包检查不能替代上述实际体验验收。0.1.6 已在隔离 Windows VS Code 宿主中，用模拟账号验证设置读写与手动建议的原生接受，未使用真实账号请求模型。补全速度和建议质量仍受网络、上下文和模型影响。
 
 ## 手工发布
 
-确认发布者与实际测试结果后，通过已有扩展的更新入口分次上传三个平台包。检查每个平台均显示 0.1.5 正式版，等待校验与索引刷新。
+确认发布者与实际测试结果后，通过已有扩展的更新入口分次上传三个平台包。检查每个平台均显示 0.1.6 正式版，等待校验与索引刷新。
 
 三个包的 Publisher、name 和 version 相同，TargetPlatform 不同。仅上传 Windows 包仍不能让 Mac 安装；两个 Mac 平台包也上传后，Mac 用户可在 VS Code 市场直接安装匹配版本。这种同版本不同平台的发布是正常用法，不属于替换同平台的已发布版本。依据：[平台定向扩展](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#platform-specific-extensions)。
 

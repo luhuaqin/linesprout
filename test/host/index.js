@@ -21,6 +21,21 @@ async function run() {
     return '{"completion":"return a + b;"}';
   };
   await vscode.commands.executeCommand('codexInline.status');
+  let verified = false;
+  const account = { type: 'chatgpt' };
+  const models = api.service.models;
+  api.service.models = async current => {
+    verified = current === account;
+    return models();
+  };
+  api.service.login = async (_, signal, confirm) => {
+    confirm();
+    assert.equal(signal.aborted, false);
+    return { account, warning: '' };
+  };
+  await vscode.commands.executeCommand('codexInline.signIn');
+  assert.equal(verified, true, 'Login must reuse the confirmed account to load the model list');
+  results.push('PASS: VS Code sign-in command and progress with a simulated ChatGPT account');
   await vscode.commands.executeCommand('codexInline.settings');
   const read = () => vscode.workspace.getConfiguration('codexInline').get('debounceMs');
   await vscode.workspace.getConfiguration('codexInline').update('debounceMs', 777, vscode.ConfigurationTarget.Global);

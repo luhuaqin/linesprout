@@ -2,7 +2,7 @@
   "name": "linesprout",
   "displayName": "LineSprout — AI Inline Completion",
   "description": "使用自己的 ChatGPT 账号，通过本机 Codex 获得行内代码建议。支持近期编辑上下文与 Tab 接受。第三方扩展。",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "publisher": "huaqinlu",
   "author": "luhuaqin",
   "license": "MIT",

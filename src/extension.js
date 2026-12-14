@@ -28,6 +28,9 @@ function activate(context) {
   let manualPending = false;
   let cache;
   let loggingIn = false;
+  let confirming = false;
+  let refreshing;
+  let checking;
   let disposed = false;
   const recentEdits = new RecentEdits();
   const service = new CodexService({
@@ -36,7 +39,7 @@ function activate(context) {
     log: (text) => output.appendLine(`${new Date().toISOString()} ${text}`),
   });
   const panel = settingsPanel(vscode, context, () => ({
-    consent: allowed(), ready: accountReady && allowed(), loggingIn, hasSession,
+    consent: allowed(), ready: accountReady && allowed(), loggingIn, confirming, hasSession,
     quota: allowed() ? quota : '',
     models: allowed() ? models.map(entry => ({ id: entry.model, label: entry.displayName || entry.model, default: entry.isDefault })) : [],
   }));
@@ -99,49 +102,100 @@ function activate(context) {
   function checkSession(id) {
     if (id !== session || !allowed()) throw Object.assign(new Error('操作已取消。'), { name: 'AbortError' });
   }
-  async function refreshAccount() {
+  async function loadAccount(id, verified) {
+    try {
+      const account = verified || await service.requireAccount();
+      checkSession(id);
+      const available = await service.models(account);
+      checkSession(id);
+      models = available;
+      accountReady = true;
+      hasSession = true;
+      nextAutomaticAt = 0;
+      idle();
+    } catch (error) {
+      // An earlier startup check may fail when sign-in replaces its process.
+      checkSession(id);
+      throw error;
+    }
+  }
+  function refreshAccount(verified) {
     const id = session;
     checkSession(id);
-    await service.requireAccount();
-    checkSession(id);
-    const available = await service.models();
-    checkSession(id);
-    models = available;
-    accountReady = true;
-    hasSession = true;
-    nextAutomaticAt = 0;
-    idle();
+    if (refreshing?.id === id) return refreshing.task;
+    const task = loadAccount(id, verified).finally(() => {
+      if (refreshing?.task === task) refreshing = undefined;
+    });
+    refreshing = { id, task };
+    return task;
   }
   async function signIn() {
     if (loggingIn) return;
-    const id = session;
     loggingIn = true;
-    quota = '';
-    panel.sync();
-    cancel();
+    // Discard reads started before this browser login and keep the isolated profile on disk.
+    invalidate();
+    const id = session;
     try {
       await previous.catch(() => {});
       checkSession(id);
-      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'LineSprout：请在浏览器登录 ChatGPT（使用账号额度）', cancellable: true }, async (_, token) => {
+      const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'LineSprout 登录', cancellable: true }, async (progress, token) => {
         checkSession(id);
         const controller = new AbortController();
         loginController = controller;
         const listener = token.onCancellationRequested(() => controller.abort());
-        try { await service.login((url) => {
-          checkSession(id);
-          return vscode.env.openExternal(vscode.Uri.parse(url));
-        }, controller.signal); }
-        finally { listener.dispose(); }
+        try {
+          return await service.login(url => {
+            checkSession(id);
+            progress.report({ message: '请在浏览器登录 ChatGPT' });
+            return vscode.env.openExternal(vscode.Uri.parse(url));
+          }, controller.signal, () => {
+            checkSession(id);
+            confirming = true;
+            progress.report({ message: '正在确认本机账号，请稍候…' });
+            panel.sync();
+          });
+        } finally { listener.dispose(); }
       });
-      await refreshAccount();
-      vscode.window.showInformationMessage('LineSprout 已登录。打开代码文件，停顿后查看建议，或按 Ctrl+Alt+Space（Mac: Control+Option+Space）手动触发。');
-    } finally { loggingIn = false; loginController = undefined; panel.sync(); }
+      checkSession(id);
+      if (loginController.signal.aborted) return;
+      if (result.warning) {
+        hasSession = true;
+        const choice = await vscode.window.showWarningMessage(`${result.warning}。检测到已有 ChatGPT 登录，可能是之前的账号。是否使用该账号进行补全？`,
+          { modal: true }, '使用已有账号');
+        checkSession(id);
+        if (choice !== '使用已有账号') return;
+      }
+      await refreshAccount(result.account);
+      checkSession(id);
+      vscode.window.showInformationMessage(result.warning ? 'LineSprout 已连接本机已有的 ChatGPT 账号。' :
+        'LineSprout 已登录。打开代码文件，停顿后查看建议，或按 Ctrl+Alt+Space（Mac: Control+Option+Space）手动触发。');
+    } catch (error) {
+      checkSession(id);
+      throw error;
+    } finally {
+      loggingIn = false;
+      confirming = false;
+      loginController = undefined;
+      panel.sync();
+    }
   }
-  async function checkStatus() {
+  function checkStatus() {
     const id = session;
+    if (checking?.id === id) return checking.task;
+    const task = readStatus(id).catch(error => {
+      checkSession(id);
+      throw error;
+    }).finally(() => {
+      if (checking?.task === task) checking = undefined;
+    });
+    checking = { id, task };
+    return task;
+  }
+  async function readStatus(id) {
     await refreshAccount();
     checkSession(id);
     const rpc = await service.start();
+    checkSession(id);
     const result = await rpc.request('account/rateLimits/read');
     checkSession(id);
     const limits = result.rateLimits;
@@ -233,6 +287,10 @@ function activate(context) {
     context.subscriptions.push(vscode.commands.registerCommand(`codexInline.${name}`, async () => {
       try {
         if (['signIn', 'status', 'trigger', 'selectModel', 'restart', 'consent'].includes(name) && !await ask()) return;
+        if (loggingIn && ['status', 'trigger', 'selectModel', 'consent', 'restart'].includes(name)) {
+          vscode.window.showInformationMessage('正在登录，请等待完成或取消当前登录。');
+          return;
+        }
         await command();
       } catch (error) {
         report(error);
@@ -342,6 +400,7 @@ function activate(context) {
   async function reconnect() {
     try { await refreshAccount(); }
     catch (error) {
+      if (error.name === 'AbortError') return;
       if (error.code !== 'LOGIN_REQUIRED') report(error);
       else idle();
     }

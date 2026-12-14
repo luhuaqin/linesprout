@@ -58,7 +58,7 @@
   function render() {
     const { account, values, locked, schema } = state;
     $('version').textContent = 'v' + state.version;
-    $('status').textContent = account.loggingIn ? '等待浏览器登录' : account.ready ? '已连接 ChatGPT' : account.consent ? '未连接' : '待授权';
+    $('status').textContent = account.confirming ? '正在确认本机账号…' : account.loggingIn ? '等待浏览器登录' : account.ready ? '已连接 ChatGPT' : account.consent ? '未连接' : '待授权';
     $('status').classList.toggle('on', account.ready);
     $('quota').textContent = account.quota || (account.ready ? '点击下方按钮查看账号额度。' : '使用自己的 ChatGPT 账号，无需 API Key。');
     $('signin').hidden = account.ready;

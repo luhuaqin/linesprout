@@ -38,6 +38,7 @@ function harness(granted = true) {
     dispose() {}
   }
   const vscode = {
+    ProgressLocation: { Notification: 1 },
     StatusBarAlignment: { Right: 1 }, EndOfLine: { CRLF: 2 }, ConfigurationTarget: { Global: 1 },
     workspace: {
       isTrusted: true,
@@ -46,6 +47,7 @@ function harness(granted = true) {
     },
     window: {
       activeTextEditor: editor,
+      withProgress: (_, fn) => fn({ report() {} }, { onCancellationRequested: () => disposable }),
       createOutputChannel: () => ({ ...disposable, appendLine() {}, show() {} }),
       createStatusBarItem: () => bar,
       onDidChangeActiveTextEditor: listen('editor'), onDidChangeTextEditorSelection: listen('selection'),
@@ -75,11 +77,11 @@ function harness(granted = true) {
     },
   }, { filename });
   const context = { globalState: { get: key => state.get(key), update: async (key, value) => state.set(key, value) }, globalStorageUri: { fsPath: '/isolated' }, subscriptions: [] };
-  const { provider } = module.exports.activate(context);
+  const { provider, service } = module.exports.activate(context);
   nativeProvider = (...args) => provider.provideInlineCompletionItems(...args);
   const token = { isCancellationRequested: false, onCancellationRequested: () => disposable };
   return {
-    settings, events, document, vscode, context, commands, executed, position, state, bar, accountReads: () => accountReads,
+    service, settings, events, document, vscode, context, commands, executed, position, state, bar, accountReads: () => accountReads,
     ready: () => new Promise((resolve) => setImmediate(resolve)),
     request: () => provider.provideInlineCompletionItems(document, position, {}, token),
     generate: (fn) => { generate = fn; }, calls: () => calls, logouts: () => logouts,
@@ -212,4 +214,74 @@ test('a configured model, line budget, timeout and language exclusions apply to 
   h.events.emit('config', { affectsConfiguration: key => key === 'codexInline' });
   assert.equal((await h.request()).length, 0);
   assert.equal(h.calls(), 1);
+});
+
+test('repeated status clicks share one account, model and quota request', async () => {
+  const h = harness();
+  await h.ready();
+  const before = h.accountReads();
+  let quotas = 0, lists = 0;
+  h.service.models = async account => { assert.equal(account.type, 'chatgpt'); lists++; return []; };
+  h.service.start = async () => ({ request: async () => { quotas++; return { rateLimits: {} }; } });
+  const status = h.commands.get('codexInline.status');
+  await Promise.all([status(), status(), status()]);
+  assert.equal(h.accountReads() - before, 1);
+  assert.equal(quotas, 1);
+  assert.equal(lists, 1);
+});
+
+test('new login discards an earlier stalled check and keeps native completion working', async () => {
+  const h = harness();
+  await h.ready();
+  let fail;
+  h.service.requireAccount = () => new Promise((_, reject) => { fail = reject; });
+  const stale = h.commands.get('codexInline.status')();
+  await h.ready();
+  let attempts = 0;
+  const errors = [];
+  h.vscode.window.showErrorMessage = message => errors.push(message);
+  h.service.login = async (_, signal, confirm) => {
+    attempts++;
+    assert.equal(signal.aborted, false);
+    confirm();
+    return { account: { type: 'chatgpt' } };
+  };
+  const signIn = h.commands.get('codexInline.signIn');
+  await Promise.all([signIn(), signIn()]);
+  fail(Object.assign(new Error('stale read'), { code: 'LOGIN_REQUIRED' }));
+  await stale;
+  assert.deepEqual(errors, []);
+  assert.equal(attempts, 1);
+  assert.equal((await h.request())[0].insertText, 'return a + b;');
+});
+
+test('ambiguous login recovery needs confirmation before enabling suggestions', async () => {
+  const h = harness();
+  await h.ready();
+  h.service.login = async () => ({ account: { type: 'chatgpt' }, warning: '认证超时' });
+  const signIn = h.commands.get('codexInline.signIn');
+  await signIn();
+  assert.equal((await h.request()).length, 0);
+  h.vscode.window.showWarningMessage = async () => '使用已有账号';
+  await signIn();
+  assert.equal((await h.request()).length, 1);
+});
+
+test('withdrawing consent while verifying login cannot restore the account on late success', async () => {
+  const h = harness();
+  await h.ready();
+  let finish, signal;
+  h.service.login = async (_, current, confirm) => {
+    signal = current;
+    confirm();
+    return new Promise(resolve => { finish = resolve; });
+  };
+  const login = h.commands.get('codexInline.signIn')();
+  await h.ready();
+  await h.commands.get('codexInline.withdraw')();
+  assert.equal(signal.aborted, true);
+  finish({ account: { type: 'chatgpt' } });
+  await login;
+  assert.equal((await h.request()).length, 0);
+  assert.match(h.bar.text, /待授权/);
 });
