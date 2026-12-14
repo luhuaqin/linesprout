@@ -1,0 +1,51 @@
+<idea-plugin>
+    <id>dev.linesprout.inline</id>
+    <name>LineSprout - AI Completion</name>
+    <version>0.1.4</version>
+    <vendor email="huaqinlu69@gmail.com" url="https://github.com/luhuaqin/linesprout">huaqinlu</vendor>
+    <description><![CDATA[
+        Get inline code suggestions as you type. LineSprout uses a local Codex executable and your own ChatGPT account with available Codex quota. No API key is required.
+        <ul>
+          <li>Install the native Codex CLI. Open a trusted project and go to Settings → Tools → LineSprout to review privacy and sign in. The interface is primarily in Chinese.</li>
+          <li>Pause while typing or press Ctrl+Alt+Space (Control+Option+Space on macOS). Accept with Tab or dismiss with Esc.</li>
+          <li>Choose a model, check quota or switch to manual requests in Tools → LineSprout.</li>
+        </ul>
+        After consent, Codex sends the file name, language, code excerpts and recent edits to OpenAI. Requests use your account quota. Credentials are stored locally in a separate Codex profile. Withdraw consent in settings. Independent preview, unaffiliated with OpenAI or JetBrains.<br><br>
+        使用本机 Codex 原生程序和自己的 ChatGPT 账号获取行内建议，需要可用的 Codex 额度，无需 API Key。
+        打开可信项目，在 Settings → Tools → LineSprout 查看隐私政策、授权并登录。停顿输入或按快捷键触发，Tab 接受，Esc 取消。
+        授权后，Codex 会将文件名、语言、部分代码和近期编辑发送至 OpenAI。凭据独立保存在本机文件中，可在设置中撤回授权。第三方预览版，与 OpenAI 或 JetBrains 无官方关联。
+    ]]></description>
+    <change-notes><![CDATA[
+        <b>0.1.4</b> — Initial Marketplace submission. Added explicit consent for new and upgrading users, local privacy information in English and Chinese, and an option to withdraw consent in settings.<br>
+        首次提交市场审核。新增首次使用及升级授权、中英文离线隐私政策和撤回授权入口。
+    ]]></change-notes>
+    <idea-version since-build="253" until-build="263.*"/>
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.lang</depends>
+    <extensions defaultExtensionNs="com.intellij">
+        <inline.completion.provider implementation="dev.linesprout.InlineProvider" order="first"/>
+        <postStartupActivity implementation="dev.linesprout.Startup"/>
+        <applicationConfigurable parentId="tools" id="dev.linesprout.settings" displayName="LineSprout" instance="dev.linesprout.LineSproutConfigurable"/>
+        <notificationGroup id="LineSprout" displayType="BALLOON" isLogByDefault="true"/>
+        <statusBarWidgetFactory id="LineSprout" implementation="dev.linesprout.WidgetFactory"/>
+    </extensions>
+    <actions>
+        <group id="LineSprout.Menu" text="LineSprout" popup="true">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <action id="LineSprout.SignIn" class="dev.linesprout.SignInAction" text="LineSprout: 登录 ChatGPT 账号"/>
+            <action id="LineSprout.Status" class="dev.linesprout.StatusAction" text="LineSprout: 检查连接和账号额度"/>
+            <action id="LineSprout.Trigger" class="dev.linesprout.TriggerAction" text="LineSprout: 立即补全">
+                <keyboard-shortcut keymap="$default" first-keystroke="ctrl alt SPACE"/>
+                <keyboard-shortcut keymap="Mac OS X" first-keystroke="control alt SPACE"/>
+            </action>
+            <action id="LineSprout.Toggle" class="dev.linesprout.ToggleAction" text="LineSprout: 开关自动补全"/>
+            <action id="LineSprout.Model" class="dev.linesprout.ModelAction" text="LineSprout: 选择补全模型"/>
+            <action id="LineSprout.Cancel" class="dev.linesprout.CancelAction" text="LineSprout: 取消当前操作"/>
+            <action id="LineSprout.Restart" class="dev.linesprout.RestartAction" text="LineSprout: 重启补全服务"/>
+            <action id="LineSprout.SignOut" class="dev.linesprout.SignOutAction" text="LineSprout: 退出登录"/>
+            <separator/>
+            <action id="LineSprout.Settings" class="dev.linesprout.SettingsAction" text="LineSprout: 设置"/>
+            <action id="LineSprout.Logs" class="dev.linesprout.LogsAction" text="LineSprout: 查看日志"/>
+        </group>
+    </actions>
+</idea-plugin>
