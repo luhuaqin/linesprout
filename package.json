@@ -1,13 +1,13 @@
 {
   "name": "linesprout",
   "displayName": "LineSprout — AI Inline Completion",
-  "description": "使用自己的 ChatGPT 账号，通过本机 Codex 获得行内代码建议。支持近期编辑上下文与 Tab 接受。第三方预览扩展。",
-  "version": "0.1.4",
+  "description": "使用自己的 ChatGPT 账号，通过本机 Codex 获得行内代码建议。支持近期编辑上下文与 Tab 接受。第三方扩展。",
+  "version": "0.1.5",
   "publisher": "huaqinlu",
   "author": "luhuaqin",
   "license": "MIT",
   "private": true,
-  "preview": true,
+  "preview": false,
   "icon": "media/icon.png",
   "keywords": [
     "ai",
@@ -53,6 +53,26 @@
   },
   "contributes": {
     "commands": [
+      {
+        "command": "codexInline.settings",
+        "title": "LineSprout: 打开设置"
+      },
+      {
+        "command": "codexInline.menu",
+        "title": "LineSprout: 快捷操作"
+      },
+      {
+        "command": "codexInline.privacy",
+        "title": "LineSprout: 查看隐私说明"
+      },
+      {
+        "command": "codexInline.consent",
+        "title": "LineSprout: 授权使用"
+      },
+      {
+        "command": "codexInline.withdraw",
+        "title": "LineSprout: 撤回授权"
+      },
       {
         "command": "codexInline.signIn",
         "title": "LineSprout: 登录 ChatGPT 账号"

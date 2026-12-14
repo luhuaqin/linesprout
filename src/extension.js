@@ -1,6 +1,7 @@
 'use strict';
 
 const vscode = require('vscode');
+const { settingsPanel } = require('./settings');
 const { CodexService } = require('./service');
 const { resolveExecutable } = require('./executable');
 const { isSensitiveFile, buildContext, buildPrompt, parseCompletion, delay, RecentEdits, advanceCachedCompletion } = require('./completion');
@@ -8,9 +9,17 @@ const { isSensitiveFile, buildContext, buildPrompt, parseCompletion, delay, Rece
 function activate(context) {
   const output = vscode.window.createOutputChannel('LineSprout');
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 40);
-  status.command = 'codexInline.menu';
+  status.command = 'codexInline.settings';
+  const policy = 'privacy.v1';
+  let withdrawn = false;
+  const allowed = () => !disposed && !withdrawn && vscode.workspace.isTrusted && context.globalState.get(policy) === true;
+  let session = 0;
+  let quota = '';
+  let loginController;
+  let permissionPrompt;
   const config = () => vscode.workspace.getConfiguration('codexInline');
   let accountReady = false;
+  let hasSession = false;
   let models = [];
   let active;
   let activeLocation;
@@ -26,48 +35,119 @@ function activate(context) {
     executable: () => resolveExecutable(config().get('executablePath'), vscode.extensions.getExtension('openai.chatgpt')?.extensionPath),
     log: (text) => output.appendLine(`${new Date().toISOString()} ${text}`),
   });
+  const panel = settingsPanel(vscode, context, () => ({
+    consent: allowed(), ready: accountReady && allowed(), loggingIn, hasSession,
+    quota: allowed() ? quota : '',
+    models: allowed() ? models.map(entry => ({ id: entry.model, label: entry.displayName || entry.model, default: entry.isDefault })) : [],
+  }));
   function setStatus(text, tooltip) {
     if (disposed) return;
     status.text = `$(sparkle) LineSprout ${text}`;
-    status.tooltip = tooltip || 'LineSprout 行内补全 · 点击查看操作';
+    status.tooltip = tooltip || 'LineSprout 行内补全 · 点击打开设置';
     status.show();
   }
-  function idle() { setStatus(!accountReady ? '待登录' : config().get('automatic') ? '自动' : '手动'); }
+  function idle() {
+    setStatus(!allowed() ? '待授权' : !accountReady ? '待登录' : config().get('automatic') ? '自动' : '手动');
+    panel.sync();
+  }
   function cancel() { active?.abort(); cache = undefined; }
   function report(error) {
     if (error.name === 'AbortError') return;
+    if (error.code === 'LOGIN_REQUIRED') { accountReady = false; hasSession = false; models = []; quota = ''; }
+    panel.sync();
     output.appendLine(`${new Date().toISOString()} ${error.message}`);
     setStatus('需检查', error.message);
   }
+  function invalidate() {
+    session++;
+    loginController?.abort();
+    cancel();
+    recentEdits.documents.clear();
+    accountReady = false;
+    quota = '';
+    models = [];
+    service.dispose();
+    idle();
+  }
+  async function privacy() {
+    const uri = vscode.Uri.joinPath(context.extensionUri, 'PRIVACY.md');
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri), { preview: false });
+  }
+  async function ask() {
+    if (allowed()) return true;
+    if (!vscode.workspace.isTrusted) return false;
+    if (permissionPrompt) return permissionPrompt;
+    permissionPrompt = vscode.window.showWarningMessage('允许 LineSprout 将代码片段发送至 OpenAI 吗？', {
+      modal: true, detail: '本机 Codex 会发送文件名、语言、光标附近代码、文件头和近期编辑，可能包含敏感信息。授权覆盖当前 VS Code 配置下的受信任项目。默认自动请求，消耗个人 ChatGPT 账号额度。凭据存于本机文件。请确认有权分享代码，可在 LineSprout 设置中撤回。',
+    }, '同意并启用', '查看隐私说明').then(async choice => {
+      if (choice === '查看隐私说明') await privacy();
+      if (choice !== '同意并启用' || disposed) return false;
+      await context.globalState.update(policy, true);
+      withdrawn = false;
+      idle();
+      return allowed();
+    });
+    try { return await permissionPrompt; } finally { permissionPrompt = undefined; }
+  }
+  async function withdraw() {
+    if (!allowed()) return;
+    withdrawn = true;
+    invalidate();
+    await context.globalState.update(policy, undefined);
+    vscode.window.showInformationMessage('已撤回授权，停止补全并清空近期编辑。账号仍保留，可单独退出登录。');
+  }
+  function checkSession(id) {
+    if (id !== session || !allowed()) throw Object.assign(new Error('操作已取消。'), { name: 'AbortError' });
+  }
   async function refreshAccount() {
+    const id = session;
+    checkSession(id);
     await service.requireAccount();
-    models = await service.models();
+    checkSession(id);
+    const available = await service.models();
+    checkSession(id);
+    models = available;
     accountReady = true;
+    hasSession = true;
     nextAutomaticAt = 0;
     idle();
   }
   async function signIn() {
     if (loggingIn) return;
+    const id = session;
     loggingIn = true;
+    quota = '';
+    panel.sync();
     cancel();
     try {
       await previous.catch(() => {});
+      checkSession(id);
       await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'LineSprout：请在浏览器登录 ChatGPT（使用账号额度）', cancellable: true }, async (_, token) => {
+        checkSession(id);
         const controller = new AbortController();
+        loginController = controller;
         const listener = token.onCancellationRequested(() => controller.abort());
-        try { await service.login((url) => vscode.env.openExternal(vscode.Uri.parse(url)), controller.signal); }
+        try { await service.login((url) => {
+          checkSession(id);
+          return vscode.env.openExternal(vscode.Uri.parse(url));
+        }, controller.signal); }
         finally { listener.dispose(); }
       });
       await refreshAccount();
       vscode.window.showInformationMessage('LineSprout 已登录。打开代码文件，停顿后查看建议，或按 Ctrl+Alt+Space（Mac: Control+Option+Space）手动触发。');
-    } finally { loggingIn = false; }
+    } finally { loggingIn = false; loginController = undefined; panel.sync(); }
   }
   async function checkStatus() {
+    const id = session;
     await refreshAccount();
+    checkSession(id);
     const rpc = await service.start();
     const result = await rpc.request('account/rateLimits/read');
+    checkSession(id);
     const limits = result.rateLimits;
     const used = [limits?.primary, limits?.secondary].filter(Boolean).map((entry) => `${entry.windowDurationMins ?? '?'} 分钟窗口已用 ${Math.round(entry.usedPercent)}%`).join('；');
+    quota = used || '暂无额度窗口数据';
+    panel.sync();
     const inlineEnabled = vscode.workspace.getConfiguration('editor', vscode.window.activeTextEditor?.document.uri).get('inlineSuggest.enabled');
     vscode.window.showInformationMessage(`Codex 账号连接正常。${used || '暂无额度窗口数据。'}${inlineEnabled === false ? ' 编辑器行内提示已关闭，请开启 editor.inlineSuggest.enabled。' : ''}`);
   }
@@ -116,21 +196,26 @@ function activate(context) {
   }
   async function signOut() {
     if (loggingIn) { vscode.window.showInformationMessage('请先完成或取消当前登录。'); return; }
+    session++;
     accountReady = false;
+    quota = '';
     cancel();
     await previous.catch(() => {});
     await service.logout();
+    hasSession = false;
     models = [];
     recentEdits.documents.clear();
     idle();
     vscode.window.showInformationMessage('LineSprout 已退出登录。');
   }
   const commands = {
+    settings: panel.open, privacy, withdraw, consent: reconnect,
     signIn, signOut, status: checkStatus, trigger, toggle, selectModel,
-    restart: async () => { cancel(); await previous.catch(() => {}); service.dispose(); await refreshAccount(); },
+    restart: async () => { invalidate(); await previous.catch(() => {}); await refreshAccount(); },
     showOutput: () => output.show(),
     menu: async () => {
       const choices = [
+        { label: '$(settings-gear) 打开设置', command: 'settings' },
         { label: '$(account) 登录 ChatGPT 账号', command: 'signIn' },
         { label: '$(pulse) 检查连接和账号额度', command: 'status' },
         { label: '$(sparkle) 立即补全', command: 'trigger' },
@@ -146,13 +231,19 @@ function activate(context) {
   };
   for (const [name, command] of Object.entries(commands)) {
     context.subscriptions.push(vscode.commands.registerCommand(`codexInline.${name}`, async () => {
-      try { await command(); } catch (error) { report(error); if (error.name !== 'AbortError') vscode.window.showErrorMessage(error.message); }
+      try {
+        if (['signIn', 'status', 'trigger', 'selectModel', 'restart', 'consent'].includes(name) && !await ask()) return;
+        await command();
+      } catch (error) {
+        report(error);
+        if (error.name !== 'AbortError') vscode.window.showErrorMessage(error.message);
+      }
     }));
   }
 
   const provider = {
     async provideInlineCompletionItems(document, position, inlineContext, token, explicit = false) {
-      if (!vscode.workspace.isTrusted || !accountReady || loggingIn || token.isCancellationRequested) return [];
+      if (!allowed() || !accountReady || loggingIn || token.isCancellationRequested) return [];
       const settings = config();
       if (isSensitiveFile(document.fileName) || settings.get('excludedLanguages').includes(document.languageId)) return [];
       const uri = document.uri.toString();
@@ -176,7 +267,7 @@ function activate(context) {
           if (!explicit) {
             await delay(Math.max(settings.get('debounceMs'), nextAutomaticAt - Date.now()), controller.signal);
           }
-          if (document.isClosed || document.version !== version || controller.signal.aborted) return [];
+          if (!allowed() || document.isClosed || document.version !== version || controller.signal.aborted) return [];
           const source = buildContext(document.getText(), offset, settings.get('maxContextChars'), recentEdits.get(uri));
           if (!source.prefix.trim()) {
             if (explicit) vscode.window.showInformationMessage('光标前还没有代码或说明。请先写函数名或描述性注释，再请求补全。');
@@ -195,7 +286,7 @@ function activate(context) {
             prompt: buildPrompt({ ...source, language: document.languageId, filename: document.fileName, maxLines }),
             model: model.model, effort, timeoutMs: settings.get('timeoutMs'), signal: controller.signal,
           });
-          if (controller.signal.aborted || document.isClosed || document.version !== version) return [];
+          if (!allowed() || controller.signal.aborted || document.isClosed || document.version !== version) return [];
           const editor = vscode.window.activeTextEditor;
           if (editor?.document.uri.toString() !== uri || !editor.selection.active.isEqual(position)) return [];
           const text = parseCompletion(raw, source.suffix, maxLines).replace(/\n/g, document.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n');
@@ -224,9 +315,10 @@ function activate(context) {
     },
   };
   context.subscriptions.push(
-    output, status,
+    output, status, panel,
     vscode.languages.registerInlineCompletionItemProvider([{ scheme: 'file' }, { scheme: 'untitled' }], provider),
     vscode.workspace.onDidChangeTextDocument((event) => {
+      if (!allowed() || !accountReady || loggingIn) return;
       const uri = event.document.uri.toString();
       if (activeLocation?.uri === uri) active?.abort();
       if (cache?.uri === uri) cache = advanceCachedCompletion(cache, uri, event.document.version, event.contentChanges || []);
@@ -237,15 +329,29 @@ function activate(context) {
       if (activeLocation && event.textEditor.document.uri.toString() === activeLocation.uri
         && !event.selections[0]?.active.isEqual(activeLocation.position)) active?.abort();
     }),
-    vscode.workspace.onDidChangeConfiguration((event) => { if (event.affectsConfiguration('codexInline')) { cancel(); idle(); } }),
-    { dispose: () => { disposed = true; cancel(); service.dispose(); } },
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (!event.affectsConfiguration('codexInline')) return;
+      if (event.affectsConfiguration('codexInline.executablePath')) {
+        invalidate();
+        if (allowed()) reconnect();
+      } else { cancel(); idle(); }
+    }),
+    { dispose: () => { disposed = true; session++; loginController?.abort(); cancel(); service.dispose(); } },
   );
   idle();
-  // Read auth state on activation, but never prompt for login or send source code before sign-in.
-  refreshAccount().catch((error) => {
-    if (error.code !== 'LOGIN_REQUIRED') report(error);
-    else idle();
-  });
+  async function reconnect() {
+    try { await refreshAccount(); }
+    catch (error) {
+      if (error.code !== 'LOGIN_REQUIRED') report(error);
+      else idle();
+    }
+  }
+  if (allowed()) reconnect();
+  else if (!context.globalState.get('privacy.introduced')) {
+    context.globalState.update('privacy.introduced', true);
+    vscode.window.showInformationMessage('LineSprout 已暂停补全。首次使用或升级后，请先查看隐私说明并授权。已有登录可继续使用。', '打开设置')
+      .then(choice => { if (choice === '打开设置' && !disposed) panel.open(); });
+  }
   return { provider, service };
 }
 

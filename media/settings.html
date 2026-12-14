@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src {{source}}; style-src {{source}}; script-src 'nonce-{{nonce}}';">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LineSprout 设置</title>
+  <link rel="stylesheet" href="{{style}}">
+</head>
+<body>
+  <header>
+    <img src="{{icon}}" width="46" height="46" alt="">
+    <div><h1>LineSprout <small id="version"></small></h1><p>行内代码补全设置</p></div>
+    <button class="quiet" data-action="native">原生设置 ↗</button>
+  </header>
+  <main>
+    <aside>
+      <section>
+        <h2><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>ChatGPT 账号</h2>
+        <strong id="status" role="status">正在读取状态…</strong>
+        <p id="quota"></p>
+        <button id="signin" class="primary fill" data-action="signIn">登录 ChatGPT 账号</button>
+        <button class="fill" data-action="status">检查连接与额度</button>
+        <button id="signout" class="quiet fill" data-action="signOut">退出登录</button>
+      </section>
+      <section>
+        <h2><svg viewBox="0 0 24 24"><path d="M12 2 3 6v6q1 7 9 10 8-3 9-10V6zM8 12l3 3 5-6"/></svg>隐私与授权</h2>
+        <p id="permission"></p>
+        <p>授权后，本机 Codex 会向 OpenAI 发送文件名、语言、部分代码及近期编辑。请仅在允许分享代码的项目中使用。</p>
+        <button id="consent" class="fill" data-action="consent">授权使用</button>
+        <button class="quiet fill" data-action="privacy">查看隐私说明 ↗</button>
+      </section>
+      <div class="tools"><button data-action="restart">重启服务</button><button data-action="showOutput">查看日志</button></div>
+    </aside>
+    <form id="form">
+      <section>
+        <h2><svg viewBox="0 0 24 24"><path d="M10 3H4v6M14 21h6v-6M5 16l5-5-5-5M12 15h5"/></svg>补全偏好</h2>
+        <div class="row switch">
+          <label for="automatic">停顿后自动补全<span id="shortcut"></span></label>
+          <input type="checkbox" role="switch" id="automatic">
+        </div>
+        <label for="model">补全模型</label>
+        <select id="model"></select>
+        <p id="modelNote"></p>
+        <div class="grid">
+          <div><label for="debounceMs">输入停止等待</label><div class="field"><input id="debounceMs" type="number" required><span>ms</span></div></div>
+          <div><label for="minIntervalMs">自动请求间隔</label><div class="field"><input id="minIntervalMs" type="number" required><span>ms</span></div></div>
+          <div><label for="timeoutMs">请求超时</label><div class="field"><input id="timeoutMs" type="number" required><span>ms</span></div></div>
+          <div><label for="maxContextChars">上下文预算</label><div class="field"><input id="maxContextChars" type="number" required><span>字符</span></div></div>
+          <div><label for="maxCompletionLines">手动建议最大行数</label><div class="field"><input id="maxCompletionLines" type="number" required><span>行</span></div></div>
+          <p>自动建议最多 3 行。请求会消耗账号的 Codex 额度。</p>
+        </div>
+      </section>
+      <section>
+        <h2><svg viewBox="0 0 24 24"><path d="M3 7h10m4 0h4M3 17h4m4 0h10"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>高级设置</h2>
+        <label for="executablePath">Codex 原生程序路径</label>
+        <div class="row"><input id="executablePath" placeholder="留空自动查找" spellcheck="false"><button type="button" data-action="browse">浏览…</button></div>
+        <p id="pathNote"></p>
+        <label for="excludedLanguages">排除语言</label>
+        <div class="row"><input id="excludedLanguages" placeholder="用逗号分隔语言 ID" spellcheck="false"><button type="button" data-action="languages">选择语言</button></div>
+        <p>不在这些语言中请求建议。敏感文件始终排除。</p>
+      </section>
+    </form>
+  </main>
+  <footer>
+    <button class="quiet" data-action="reset">恢复默认</button>
+    <span role="status" aria-live="polite" id="notice"></span>
+    <button id="discard" type="button" hidden>放弃修改</button>
+    <button id="save" class="primary" form="form" disabled>保存设置</button>
+  </footer>
+  <script nonce="{{nonce}}" src="{{script}}"></script>
+</body>
+</html>

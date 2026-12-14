@@ -16,7 +16,7 @@ fs.mkdirSync(path.join(root, 'artifacts'), { recursive: true });
 for (const target of ['win32-x64', 'darwin-arm64', 'darwin-x64']) {
   const filename = `${manifest.name}-${manifest.version}-${target}.vsix`;
   const output = path.join('artifacts', filename);
-  run(process.execPath, ['node_modules/@vscode/vsce/vsce', 'package', '--pre-release', '--target', target, '--no-dependencies', '--allow-missing-repository', '--out', output]);
+  run(process.execPath, ['node_modules/@vscode/vsce/vsce', 'package', '--target', target, '--no-dependencies', '--allow-missing-repository', '--out', output]);
   run('python', ['scripts/verify-vsix.py', output, target]);
   console.log(`Ready for publisher review: ${output}`);
 }

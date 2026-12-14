@@ -98,3 +98,18 @@ test('unconfirmed interruption still terminates the backend within a bounded dea
   await assert.rejects(mock.service.complete(input(new AbortController().signal, 20)), /超时/);
   assert.equal(mock.killed, true);
 });
+
+test('disposing during binary discovery prevents a late process launch', async t => {
+  const storage = await fs.mkdtemp(path.join(os.tmpdir(), 'linesprout-boot-'));
+  t.after(() => fs.rm(storage, { recursive: true, force: true }));
+  let release;
+  let launches = 0;
+  const service = new CodexService({ storage, executable: () => new Promise(resolve => { release = resolve; }),
+    spawnProcess: () => { launches++; throw new Error('unexpected launch'); } });
+  const pending = service.start();
+  while (!release) await new Promise(resolve => setTimeout(resolve, 2));
+  service.dispose();
+  release('mock');
+  await assert.rejects(pending, { name: 'AbortError' });
+  assert.equal(launches, 0);
+});

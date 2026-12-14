@@ -4,7 +4,15 @@
 
 使用自己的 ChatGPT 账号，通过本机 Codex 为 VS Code 提供灰色行内代码建议，按 **Tab** 接受。
 
-这是独立开发的第三方扩展，与 OpenAI、ChatGPT、Codex 或 Microsoft 没有官方关联。提供 **Windows x64、Apple 芯片 Mac 和 Intel Mac 预览版**。Mac 兼容逻辑已完成模拟测试，仍待真机验收。
+这是独立开发的第三方扩展，与 OpenAI、ChatGPT、Codex 或 Microsoft 没有官方关联。提供适用于 **Windows x64、Apple 芯片 Mac 和 Intel Mac** 的安装包。Mac 兼容逻辑已完成模拟测试，仍待真机验收。
+
+## 0.1.5 设置页
+
+点击右下角 **LineSprout** 或通过命令面板执行 **LineSprout: 打开设置**。账号、额度、模型、自动补全、等待时间、上下文预算、行数、程序路径和排除语言集中在同一页。
+
+**新装及从 0.1.4 升级都需要确认一次授权。** 已登录用户点“授权使用”，同意后扩展会尝试恢复独立登录。未授权时不启动自动连接、不记录近期编辑、不生成建议。授权、撤回和退出登录立即生效，与表单保存无关。
+
+参数改好后点“保存设置”。“原生设置”可打开 VS Code 用户设置，搜索 `@ext:huaqinlu.linesprout` 也可以找到。两处共用 `codexInline.*` 配置。受工作区覆盖的选项请在原生设置中编辑。恢复默认会先确认，只重置未受工作区覆盖的用户参数，保留账号与授权。若原生设置和未保存的草稿冲突，请放弃修改后重试。
 
 ## 可以做什么
 
@@ -31,11 +39,11 @@ Windows 开发验证使用 `codex-cli 0.174.0-alpha.17`。App Server 协议仍�
 
 ## 开始使用
 
-1. 安装后打开命令面板，运行 **LineSprout: 登录 ChatGPT 账号**，在官方网页完成登录。
+1. 打开 LineSprout 设置，阅读隐私说明，点 **登录 ChatGPT 账号**，确认授权后在官方网页完成登录。已有登录时点 **授权使用** 即可尝试恢复连接。
 2. 返回 `.ts` 等代码文件，输入函数名、代码或描述意图的注释。
 3. 停顿等待，或按 **Ctrl+Alt+Space**（Mac：**Control+Option+Space**）。灰色建议出现后按 **Tab** 接受，**Esc** 关闭。如快捷键被占用，可从命令面板执行 **LineSprout: 立即补全** 或自行重绑定。
 
-状态栏的 **LineSprout** 可打开操作菜单。没有建议时，先运行 **LineSprout: 检查连接和账号额度**，确认 `editor.inlineSuggest.enabled` 已开启，再通过 **LineSprout: 查看日志** 排查。
+命令面板的 **LineSprout: 快捷操作** 保留原有操作菜单。没有建议时，先运行 **LineSprout: 检查连接和账号额度**，确认 `editor.inlineSuggest.enabled` 已开启，再通过 **LineSprout: 查看日志** 排查。
 
 登录目录与官方 Codex 扩展隔离，因此需要在 LineSprout 内单独登录。扩展不使用 API Key、不自动切换到 API 计费；请求使用你账号的 Codex 额度。MIT 是软件许可，不代表模型服务免费或无限量。
 
@@ -70,4 +78,4 @@ Windows 开发验证使用 `codex-cli 0.174.0-alpha.17`。App Server 协议仍�
 
 ## English summary
 
-LineSprout is an independent, third-party VS Code extension for inline code suggestions through a local Codex App Server and your own ChatGPT account. Press Ctrl+Alt+Space (Control+Option+Space on Mac) to request a suggestion and Tab to accept it. Preview packages are available for Windows x64 and macOS arm64/x64; macOS behavior has automated coverage but still awaits testing on real Macs. A compatible local Codex binary and eligible account are required. Requests consume account usage and send limited code context to OpenAI. Suggestions may take several seconds. LineSprout is not affiliated with OpenAI or Microsoft.
+LineSprout is an independent, third-party VS Code extension for inline code suggestions through a local Codex App Server and your own ChatGPT account. Press Ctrl+Alt+Space (Control+Option+Space on Mac) to request a suggestion and Tab to accept it. Packages are available for Windows x64 and macOS arm64/x64. macOS behavior has automated coverage but still awaits testing on real Macs. A compatible local Codex binary and eligible account are required. Requests consume account usage and send limited code context to OpenAI. Suggestions may take several seconds. LineSprout is not affiliated with OpenAI or Microsoft.

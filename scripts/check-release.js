@@ -8,7 +8,7 @@ for (const field of ['name', 'displayName', 'description', 'version', 'publisher
   assert.ok(manifest[field], `Missing ${field}`);
 }
 assert.equal(manifest.license, 'MIT');
-assert.equal(manifest.preview, true);
+assert.equal(manifest.preview, false);
 assert.match(manifest.publisher, /^[a-zA-Z0-9][a-zA-Z0-9-]*$/);
 assert.ok(!['local-dev', 'your-publisher', 'publisher'].includes(manifest.publisher));
 assert.equal(Object.keys(manifest.dependencies || {}).length, 0, 'Review packaging if runtime dependencies are introduced');

@@ -9,3 +9,6 @@
 !src/**
 !media/
 !media/icon.png
+!media/settings.html
+!media/settings.css
+!media/settings.js

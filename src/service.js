@@ -41,16 +41,18 @@ class CodexService {
     this.spawnProcess = spawnProcess;
     this.rpc = null;
     this.starting = null;
+    this.epoch = 0;
   }
 
   async start() {
     if (this.starting) return this.starting;
     if (this.rpc && !this.rpc.closed) return this.rpc;
-    this.starting = this.boot();
-    try { return await this.starting; } finally { this.starting = null; }
+    const pending = this.boot(this.epoch);
+    this.starting = pending;
+    try { return await pending; } finally { if (this.starting === pending) this.starting = null; }
   }
 
-  async boot() {
+  async boot(epoch) {
     const home = path.join(this.storage, 'codex-home');
     const cwd = path.join(this.storage, 'empty-workspace');
     await fs.mkdir(home, { recursive: true });
@@ -61,6 +63,8 @@ class CodexService {
       if (/^(OPENAI_|AZURE_OPENAI_|CODEX_)/i.test(key) && key !== 'CODEX_HOME') delete env[key];
     }
     const executable = await this.executable();
+    // A settings change or withdrawal can dispose us while the executable is being resolved.
+    if (epoch !== this.epoch) throw abortError();
     const child = this.spawnProcess(executable, ['app-server'], { cwd, env, windowsHide: true, shell: false, stdio: ['pipe', 'pipe', 'pipe'] });
     const rpc = new RpcClient(child);
     this.rpc = rpc;
@@ -92,7 +96,9 @@ class CodexService {
   }
 
   async models() {
+    const epoch = this.epoch;
     await this.requireAccount();
+    if (epoch !== this.epoch) throw abortError();
     const rpc = await this.start();
     const models = [];
     let cursor;
@@ -144,7 +150,9 @@ class CodexService {
   }
 
   async complete({ prompt, model, effort, timeoutMs, signal }) {
+    const epoch = this.epoch;
     await this.requireAccount();
+    if (signal.aborted || epoch !== this.epoch) throw abortError();
     const rpc = await this.start();
     if (signal.aborted) throw abortError();
     let threadId;
@@ -237,7 +245,7 @@ class CodexService {
     }
   }
 
-  dispose() { this.rpc?.dispose(); }
+  dispose() { this.epoch++; this.starting = null; this.rpc?.dispose(); }
 }
 
 module.exports = { CodexService, CONFIG, INSTRUCTIONS };

@@ -1,6 +1,8 @@
 # LineSprout 发布指南
 
-更新日期：2026-12-10。用户已提供实际 Publisher ID `huaqinlu`，已据此重打包；**没有上传 Marketplace**。
+更新日期：2026-12-14。用户已提供实际 Publisher ID `huaqinlu`，已据此重打包；**没有上传 Marketplace**。
+
+本次为已有扩展更新。请在 `huaqinlu.linesprout` 原条目分别上传三个正式版 VSIX。升级验收时先检查授权前不请求、授权后恢复账号、原生设置双向同步与工作区覆盖，再验证自动和手动建议、Tab/Esc、撤回与退出。升级前请保留 0.1.4，若需回退先退出登录，旧版没有授权检查。
 
 ## 本次上架信息
 
@@ -9,7 +11,7 @@
 | 品牌 | LineSprout（中文别名：续芽） |
 | 显示名称 | LineSprout — AI Inline Completion |
 | 扩展名称 | `linesprout` |
-| 版本 | `0.1.4`，预发布 |
+| 版本 | `0.1.5`，正式版 |
 | 目标平台 | `win32-x64`、`darwin-arm64`、`darwin-x64` |
 | Publisher | `huaqinlu`（用户提供，未通过管理页独立核验归属） |
 | 组合 ID | `huaqinlu.linesprout` |
@@ -18,7 +20,7 @@
 | 分类 | Programming Languages、Machine Learning |
 | 支持渠道 | 发布后 Marketplace 的 Q & A |
 
-简介：使用自己的 ChatGPT 账号，通过本机 Codex 获得行内代码建议。支持近期编辑上下文与 Tab 接受。第三方预览扩展。
+简介：使用自己的 ChatGPT 账号，通过本机 Codex 获得行内代码建议。支持近期编辑上下文与 Tab 接受。第三方扩展。
 
 完整市场介绍来自根目录 README.md，更新记录来自 CHANGELOG.md。MIT、隐私与支持说明已包含在 VSIX 中。没有填写尚不存在的项目网站或公开源码仓库，也没有将父 NestJS 项目的仓库当作本扩展主页。初步名称搜索未发现同名扩展，最终可用性仍由 Marketplace 校验。
 
@@ -52,15 +54,15 @@ npm run package
 
 隐私说明中的路径已使用 `huaqinlu`，实际路径随扩展 ID 改变。作者和 MIT 署名仍为 `luhuaqin`，与 Publisher ID 是独立字段，无需因注册 ID 不同而修改。若需要修改作者署名，请同时核对 package.json 和 LICENSE。
 
-`npm run package` 检查元数据、执行自动测试、使用固定版本的官方 `@vscode/vsce` 打包，再校验 VSIX 白名单、目标平台、预发布属性、许可和图标，扫描疑似密钥及开发机路径。输出：
+`npm run package` 检查元数据、执行自动测试、使用固定版本的官方 `@vscode/vsce` 打包，再校验 VSIX 白名单、目标平台、正式版标记（无 Preview 和 PreRelease）、许可和图标，扫描疑似密钥及开发机路径。输出：
 
-- `artifacts/linesprout-0.1.4-win32-x64.vsix`：Windows x64 上传文件。
-- `artifacts/linesprout-0.1.4-darwin-arm64.vsix`：Apple 芯片 Mac 上传文件。
-- `artifacts/linesprout-0.1.4-darwin-x64.vsix`：Intel Mac 上传文件。
+- `artifacts/linesprout-0.1.5-win32-x64.vsix`：Windows x64 上传文件。
+- `artifacts/linesprout-0.1.5-darwin-arm64.vsix`：Apple 芯片 Mac 上传文件。
+- `artifacts/linesprout-0.1.5-darwin-x64.vsix`：Intel Mac 上传文件。
 - 同名 `.vsix.sha256`：SHA-256 校验值。
 - 同名 `.report.json`：实际包内文件及审查结果。
 
-`python scripts/release-kit.py` 将三份 VSIX、对应校验文件及用户文档汇总为 `artifacts/linesprout-0.1.4-release-kit.zip`。上传 Marketplace 的是其中三个 VSIX，不是 ZIP。
+`python scripts/release-kit.py` 将三份 VSIX、对应校验文件及用户文档汇总为 `artifacts/linesprout-0.1.5-release-kit.zip`。上传 Marketplace 的是其中三个 VSIX，不是 ZIP。
 
 包内仅包含运行代码、清单、图标与用户文档。测试、node_modules、.local、交接记录、缓存和登录数据均排除。旧 `python scripts/package.py` 入口也已转交官方打包流程。
 
@@ -74,13 +76,13 @@ npm run package
 
 Mac 需额外确认：用匹配 VS Code 架构的 VSIX 和 Codex，执行 Control+Option+Space、Tab/Esc、浏览器登录及退出。Apple 芯片和 Intel 的程序发现及二进制头样本已自动测试；当前构建环境是 Windows，尚未做 Mac 真机运行验证。包内没有需要执行权限的捆绑原生文件，因此从 Windows 打包不会丢失 Codex 执行位；Codex 由用户在 Mac 本机安装。
 
-单元测试和包检查不能替代上述实际体验验收。此前原型的真实 Extension Host 测试被 VS Code 后台更新锁阻止；本次未将它标记通过。用户之前对速度和意图理解仍有反馈，因此当前包标记为预览版，不宣传即时补全。
+单元测试和包检查不能替代上述实际体验验收。0.1.5 已在隔离 Windows VS Code 宿主中，用模拟账号验证设置读写与手动建议的原生接受，未使用真实账号请求模型。补全速度和建议质量仍受网络、上下文和模型影响。
 
 ## 手工发布
 
-确认 Publisher 匹配并完成验收后，在管理页选择该 Publisher。首次使用 **New extension → Visual Studio Code** 上传一个平台的 `.vsix`，再在同一扩展条目通过更新入口上传其余两个平台包，检查每个平台都存在 `0.1.4` 预发布版本；如果扩展已存在，直接在原条目上传更新。以管理页当时显示的字段为准。不要创建三个不同名称的扩展。等待校验和发布结果，搜索索引可能不会立即更新。
+确认发布者与实际测试结果后，通过已有扩展的更新入口分次上传三个平台包。检查每个平台均显示 0.1.5 正式版，等待校验与索引刷新。
 
-三个包的 Publisher、name 和 version 相同，TargetPlatform 不同。仅上传 Windows 包仍不能让 Mac 安装；两个 Mac 平台包也上传后，Mac 用户可在 VS Code 市场直接安装匹配版本（当前需选择预发布版）。这种同版本不同平台的发布是正常用法，不属于替换同平台的已发布版本。依据：[平台定向扩展](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#platform-specific-extensions)。
+三个包的 Publisher、name 和 version 相同，TargetPlatform 不同。仅上传 Windows 包仍不能让 Mac 安装；两个 Mac 平台包也上传后，Mac 用户可在 VS Code 市场直接安装匹配版本。这种同版本不同平台的发布是正常用法，不属于替换同平台的已发布版本。依据：[平台定向扩展](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#platform-specific-extensions)。
 
 后续更新增加 package.json 的版本号，再打包并在原扩展条目上传；保持 Publisher ID 和扩展名称不变，否则会成为另一扩展。不要通过重复上传相同版本来替换已发布内容。
 

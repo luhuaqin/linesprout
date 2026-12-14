@@ -6,7 +6,10 @@ const vm = require('node:vm');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 
-function harness() {
+function harness(granted = true) {
+  const state = new Map([['privacy.v1', granted]]);
+  let accountReads = 0;
+  const bar = { dispose() {}, show() {} };
   const commands = new Map();
   const executed = [];
   const events = new EventEmitter();
@@ -27,9 +30,10 @@ function harness() {
   let nativeProvider;
   let generate = async () => '{"completion":"return a + b;"}';
   class Service {
-    async requireAccount() { return { type: 'chatgpt' }; }
+    async requireAccount() { accountReads++; return { type: 'chatgpt' }; }
     async models() { return [{ model: 'test', isDefault: true, supportedReasoningEfforts: [{ reasoningEffort: 'low' }] }]; }
     async complete(options) { calls++; return generate(options); }
+    async start() { return { request: async () => ({ rateLimits: { primary: { windowDurationMins: 300, usedPercent: 12.3 } } }) }; }
     async logout() { logouts++; }
     dispose() {}
   }
@@ -43,9 +47,9 @@ function harness() {
     window: {
       activeTextEditor: editor,
       createOutputChannel: () => ({ ...disposable, appendLine() {}, show() {} }),
-      createStatusBarItem: () => ({ ...disposable, show() {} }),
+      createStatusBarItem: () => bar,
       onDidChangeActiveTextEditor: listen('editor'), onDidChangeTextEditorSelection: listen('selection'),
-      showWarningMessage() {}, showErrorMessage() {}, showInformationMessage() {},
+      async showWarningMessage() {}, showErrorMessage() {}, async showInformationMessage() {},
     },
     extensions: { getExtension: () => undefined },
     commands: {
@@ -70,12 +74,12 @@ function harness() {
       return require(path.join(__dirname, '../src', name));
     },
   }, { filename });
-  const context = { globalStorageUri: { fsPath: '/isolated' }, subscriptions: [] };
+  const context = { globalState: { get: key => state.get(key), update: async (key, value) => state.set(key, value) }, globalStorageUri: { fsPath: '/isolated' }, subscriptions: [] };
   const { provider } = module.exports.activate(context);
   nativeProvider = (...args) => provider.provideInlineCompletionItems(...args);
   const token = { isCancellationRequested: false, onCancellationRequested: () => disposable };
   return {
-    settings, events, document, vscode, context, commands, executed, position,
+    settings, events, document, vscode, context, commands, executed, position, state, bar, accountReads: () => accountReads,
     ready: () => new Promise((resolve) => setImmediate(resolve)),
     request: () => provider.provideInlineCompletionItems(document, position, {}, token),
     generate: (fn) => { generate = fn; }, calls: () => calls, logouts: () => logouts,
@@ -157,4 +161,55 @@ test('unrelated document edits and unchanged selections do not cancel generation
   assert.equal(signal.aborted, false);
   release('{"completion":"return a + b;"}');
   assert.equal((await pending).length, 1);
+});
+
+test('new and upgraded profiles stay idle until explicit consent, including manual triggers', async () => {
+  const h = harness(false); await h.ready();
+  assert.equal(h.bar.command, 'codexInline.settings');
+  assert.equal((await h.request()).length, 0);
+  await h.commands.get('codexInline.trigger')();
+  assert.equal(h.accountReads(), 0);
+  assert.equal(h.calls(), 0);
+  h.vscode.window.showWarningMessage = async () => '同意并启用';
+  await h.commands.get('codexInline.consent')();
+  assert.equal(h.state.get('privacy.v1'), true);
+  assert.equal((await h.request())[0].insertText, 'return a + b;');
+  await h.commands.get('codexInline.withdraw')();
+  assert.equal((await h.request()).length, 0);
+  assert.equal(h.logouts(), 0);
+  assert.equal(h.state.get('privacy.v1'), undefined);
+  await h.commands.get('codexInline.signOut')();
+  assert.equal(h.logouts(), 1);
+});
+
+test('withdrawal cancels in-flight generation and prevents stale suggestions after reauthorization', async () => {
+  const h = harness(); await h.ready();
+  let signal, finish;
+  h.generate(options => { signal = options.signal; return new Promise(resolve => { finish = resolve; }); });
+  const pending = h.request();
+  while (!finish) await new Promise(resolve => setTimeout(resolve, 2));
+  await h.commands.get('codexInline.withdraw')();
+  assert.equal(signal.aborted, true);
+  finish('{"completion":"old"}');
+  assert.equal((await pending).length, 0);
+  h.vscode.window.showWarningMessage = async () => '同意并启用';
+  await h.commands.get('codexInline.consent')();
+  h.generate(async () => '{"completion":"new"}');
+  assert.equal((await h.request())[0].insertText, 'new');
+  assert.equal(h.calls(), 2);
+});
+
+test('a configured model, line budget, timeout and language exclusions apply to the next completion', async () => {
+  const h = harness(); await h.ready();
+  let request;
+  h.generate(async opts => { request = opts; return '{"completion":"x\\ny\\nz"}'; });
+  Object.assign(h.settings, { model: 'test', timeoutMs: 12345, maxCompletionLines: 2 });
+  h.events.emit('config', { affectsConfiguration: key => key === 'codexInline' });
+  assert.equal((await h.request())[0].insertText, 'x\ny');
+  assert.equal(request.model, 'test');
+  assert.equal(request.timeoutMs, 12345);
+  h.settings.excludedLanguages.push('typescript');
+  h.events.emit('config', { affectsConfiguration: key => key === 'codexInline' });
+  assert.equal((await h.request()).length, 0);
+  assert.equal(h.calls(), 1);
 });

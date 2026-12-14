@@ -21,6 +21,14 @@ async function run() {
     return '{"completion":"return a + b;"}';
   };
   await vscode.commands.executeCommand('codexInline.status');
+  await vscode.commands.executeCommand('codexInline.settings');
+  const read = () => vscode.workspace.getConfiguration('codexInline').get('debounceMs');
+  await vscode.workspace.getConfiguration('codexInline').update('debounceMs', 777, vscode.ConfigurationTarget.Global);
+  const end = Date.now() + 12000;
+  while (read() !== 888 && Date.now() < end) await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(read(), 888, 'Webview must load and save a native setting');
+  results.push('PASS: VS Code settings webview reads and writes native settings');
+  await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
   await vscode.workspace.getConfiguration('codexInline').update('automatic', false, vscode.ConfigurationTarget.Global);
   await vscode.workspace.getConfiguration('editor').update('inlineSuggest.enabled', true, vscode.ConfigurationTarget.Global);
   const doc = await vscode.workspace.openTextDocument({ language: 'typescript', content: 'function sum(a: number, b: number) {\n  \n}\n' });
@@ -37,8 +45,7 @@ async function run() {
   assert.ok(doc.getText().includes('  return a + b;'), 'Native inline suggestion must be accept-able in the real editor');
   assert.equal(requests, 1, 'Manual display must use cache instead of a second model request');
   results.push('PASS: real VS Code host, IntelliSense open, manual generation, native inline commit, single request');
-  await fs.mkdir(path.join(extension.extensionPath, '.local'), { recursive: true });
-  await fs.writeFile(path.join(extension.extensionPath, '.local/host-results.json'), JSON.stringify(results, null, 2));
+  await fs.writeFile(path.resolve(__dirname, '../../.local/host-results.json'), JSON.stringify(results, null, 2));
   console.log(results.join('\n'));
   await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
 }
